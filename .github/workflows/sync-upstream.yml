@@ -1,0 +1,19 @@
+name: Sync with upstream
+
+# Pulls new commits from the team repo (Adam-Ahmed1/magym-logistics) into this fork.
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync main with Adam-Ahmed1/magym-logistics
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh repo sync "$GITHUB_REPOSITORY" --source Adam-Ahmed1/magym-logistics --branch main

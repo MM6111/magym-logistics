@@ -306,8 +306,9 @@ html[data-theme="magym-night"] .float-field .input:focus + label { color: oklch(
 .collapse-area.is-closed { grid-template-rows: 0fr; opacity: 0; }
 
 /* ---------- Customer sub-navigation (sliding pill) ---------------------- */
+/* The sub-menu is solid (not glass), so headings scrolling under it don't show through */
 .subnav-wrap { position: sticky; top: 4.6rem; z-index: 30; margin-bottom: 2rem; view-transition-name: subnav; }
-.subnav { position: relative; display: flex; gap: .25rem; padding: .35rem; border-radius: 1.1rem; overflow-x: auto; scrollbar-width: none; background: var(--glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid oklch(var(--b3) / .9); box-shadow: 0 10px 30px -22px hsl(var(--shadow-color) / .5); }
+.subnav { position: relative; display: flex; gap: .25rem; padding: .35rem; border-radius: 1.1rem; overflow-x: auto; scrollbar-width: none; background: oklch(var(--b1)); border: 1px solid oklch(var(--b3) / .9); box-shadow: 0 10px 30px -22px hsl(var(--shadow-color) / .5); }
 .subnav::-webkit-scrollbar { display: none; }
 .subnav a { position: relative; z-index: 1; display: inline-flex; align-items: center; gap: .5rem; padding: .6rem 1rem; border-radius: .8rem; font-weight: 650; font-size: .9rem; white-space: nowrap; color: oklch(var(--bc) / .68); transition: color .25s; }
 .subnav a:hover { color: oklch(var(--bc)); }
@@ -315,6 +316,17 @@ html[data-theme="magym-night"] .float-field .input:focus + label { color: oklch(
 html[data-theme="magym-night"] .subnav a.active { color: oklch(var(--pc)); }
 .subnav .pill { position: absolute; z-index: 0; top: .35rem; bottom: .35rem; left: 0; width: 0; border-radius: .8rem; background: oklch(var(--p)); box-shadow: 0 8px 20px -10px oklch(var(--p)); transition: transform .45s cubic-bezier(.2,.85,.25,1.1), width .45s cubic-bezier(.2,.85,.25,1.1); }
 .subnav .pill.ghost { background: oklch(var(--bc) / .06); box-shadow: none; }
+/* The sticky row of menu sections on a business page: solid, and covering the gap up to the menu bar */
+.section-chips { box-shadow: 0 -.75rem 0 oklch(var(--b2)); }
+/* How many items the cart holds, on Cart in the customer menu (hidden when empty) */
+.subnav .cart-bubble { min-width: 1.3rem; height: 1.3rem; padding: 0 .38rem; border-radius: 999px; display: inline-grid; place-items: center; font-size: .7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; background: oklch(var(--p)); color: oklch(var(--pc)); }
+.subnav a.active .cart-bubble { background: oklch(var(--pc)); color: oklch(var(--p)); }
+.subnav .cart-bubble[hidden] { display: none; }
+.cart-bubble.is-bumping { animation: bubble-bump .5s cubic-bezier(.3,1.6,.4,1); }
+@keyframes bubble-bump { 40% { transform: scale(1.5); } }
+/* The product's photo flying into Cart after a background add (app.js) */
+.fly-photo { position: fixed; z-index: 90; pointer-events: none; object-fit: cover; border-radius: 1rem; box-shadow: 0 14px 30px -10px rgba(0,0,0,.55); }
+@media (prefers-reduced-motion: reduce) { .cart-bubble.is-bumping { animation: none; } }
 .subnav .count { min-width: 1.3rem; height: 1.3rem; padding: 0 .35rem; border-radius: 999px; display: inline-grid; place-items: center; font-size: .7rem; font-weight: 800; background: oklch(var(--pc)); color: oklch(var(--p)); }
 
 /* ---------- Order journey ---------------------------------------------- */
@@ -341,6 +353,22 @@ html[data-theme="magym-night"] .jstep.current .jnode { color: oklch(var(--p)); }
 .jtime { display: block; font-weight: 600; color: oklch(var(--bc) / .5); font-variant-numeric: tabular-nums; }
 
 .eta-banner { position: relative; overflow: hidden; border-radius: 1.1rem; padding: 1rem 1.2rem; background: oklch(var(--p) / .14); border: 1px dashed oklch(var(--p) / .7); }
+/* More than 2 hours past its estimate (DELAYED_AFTER_MINUTES): the moving road stops */
+.eta-banner.is-delayed { background: oklch(var(--er) / .1); border-color: oklch(var(--er) / .55); }
+.eta-banner.is-delayed .eta-road { display: none; }
+
+/* Not-found and error pages (templates/error.html): the 0 is a rider badge on a dashed road */
+.error-panel { padding-block: clamp(2.5rem, 7vw, 4rem); }
+.error-code { display: inline-flex; align-items: center; gap: .08em; margin: 0; font-family: var(--font-display); font-weight: 800; font-size: clamp(5rem, 18vw, 9rem); line-height: 1; letter-spacing: -.04em; color: oklch(var(--bc)); }
+.error-code .error-o { width: .84em; height: .84em; border-radius: 999px; display: grid; place-items: center; background: oklch(var(--p)); color: oklch(var(--pc)); box-shadow: 0 18px 40px -18px oklch(var(--p)); animation: error-bob 2.4s ease-in-out infinite; }
+.error-code .error-o.is-alert { background: oklch(var(--er)); color: oklch(var(--erc)); box-shadow: 0 18px 40px -18px oklch(var(--er)); }
+.error-code .error-o svg { width: .48em; height: .48em; }
+.error-road { display: block; height: 4px; width: min(20rem, 80%); margin: 1.1rem auto 0; border-radius: 4px; opacity: .7;
+    background: repeating-linear-gradient(90deg, oklch(var(--p)) 0 14px, transparent 14px 26px); background-size: 52px 4px; animation: error-road 1.6s linear infinite; }
+[dir="rtl"] .error-road { animation-direction: reverse; }
+@keyframes error-bob { 50% { transform: translateY(-6px) rotate(calc(-5deg * var(--flip))); } }
+@keyframes error-road { to { background-position: 52px 0; } }
+@media (prefers-reduced-motion: reduce) { .error-code .error-o, .error-road { animation: none; } }
 .eta-banner .eta-road { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: repeating-linear-gradient(90deg, oklch(var(--p)) 0 10px, transparent 10px 18px); background-size: 36px 3px; animation: dash-slide 1s linear infinite; opacity: .8; }
 
 /* ---------- Receipt & ticket surfaces ---------------------------------- */
@@ -385,6 +413,18 @@ html[data-theme="magym-night"] .jstep.current .jnode { color: oklch(var(--p)); }
 .monogram.cover::before { display: none; }
 .monogram-lift { box-shadow: 0 0 0 4px oklch(var(--b1)), 0 14px 28px -12px rgba(0,0,0,.45); }
 
+/* Photos on covers and tiles (picked by media.py; see templates/_photos.html). The
+   photo sits under the cover's chips and buttons, and a soft shade at the bottom
+   keeps a chip on it readable. Without a photo the coloured pattern stays. */
+.cover-photo { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; object-fit: cover; transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+.cover.has-photo::before { display: none; }
+.cover.has-photo:not(.monogram)::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: linear-gradient(180deg, rgba(8,20,36,0) 45%, rgba(8,20,36,.42)); }
+.group:hover .cover-photo { transform: scale(1.06); }
+.prod-photo { width: 5.25rem; height: 5.25rem; flex: none; border-radius: 1rem; object-fit: cover; box-shadow: 0 10px 20px -12px rgba(0,0,0,.5); }
+.rec-photo { width: 100%; height: 7.5rem; border-radius: .95rem; object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { .cover-photo { transition: none; } }
+
 .biz-card { transition: transform .4s cubic-bezier(.2,.8,.2,1), box-shadow .4s; }
 .biz-card:hover { transform: translateY(-6px); box-shadow: 0 30px 50px -30px hsl(var(--shadow-color) / .55); }
 
@@ -414,6 +454,28 @@ html[data-theme="magym-night"] .jstep.current .jnode { color: oklch(var(--p)); }
 .table-pro tbody tr { transition: background-color .2s; }
 .table-pro tbody tr:hover { background: oklch(var(--p) / .06); }
 .table-pro tbody tr:last-child td { border-bottom: 0; }
+
+/* Phones: a wide table (class table-stack) shows each row as a card, every value
+   labelled with its column name (app.js copies the headers into data-label).
+   Without JavaScript the table keeps scrolling sideways as before. */
+@media (max-width: 639px) {
+    .js .table-stack thead { display: none; }
+    .js .table-stack, .js .table-stack tbody, .js .table-stack tr { display: block; width: 100%; }
+    .js .table-stack tbody tr { margin-bottom: .8rem; padding: .35rem 1rem; border: 1px solid oklch(var(--b3)); border-radius: 1.15rem; background: oklch(var(--b1)); box-shadow: 0 10px 24px -20px hsl(var(--shadow-color) / .6); }
+    .js .table-stack tbody tr:hover { background: oklch(var(--b1)); }
+    .js .table-stack tbody td { display: block; min-height: 2.6rem; padding: .6rem 0; border-bottom: 1px dashed oklch(var(--b3) / .8); text-align: end; overflow-wrap: anywhere; }
+    .js .table-stack tbody td::after { content: ""; display: table; clear: both; }
+    .js .table-stack tbody tr td:last-child { border-bottom: 0; }
+    /* The column name sits at the start; the value flows to the end beside it */
+    .js .table-stack tbody td::before { content: attr(data-label); float: inline-start; max-width: 45%; margin-inline-end: 1rem; font-size: .74rem; font-weight: 700; line-height: 1.9rem; color: oklch(var(--bc) / .55); text-align: start; }
+    .js .table-stack tbody td[data-label=""]::before { display: none; }
+    .js .table-stack tbody td[colspan] { text-align: center; }
+    /* A cell with a form (a reason box and a button) gets the full width under its name */
+    .js .table-stack tbody td:has(form)::before { float: none; display: block; max-width: none; margin-bottom: .4rem; }
+    .js .table-stack tbody td:has(form) form { justify-content: flex-end; flex-wrap: wrap; }
+    /* No scroll box inside the page: the cards simply continue down it */
+    .js div:has(> .table-stack) { max-height: none; overflow: visible; }
+}
 .id-pill { display: inline-flex; padding: .15rem .55rem; border-radius: .5rem; font-size: .78rem; font-weight: 700; background: oklch(var(--b2)); color: oklch(var(--bc) / .7); font-variant-numeric: tabular-nums; }
 
 /* ---------- Empty states ----------------------------------------------- */

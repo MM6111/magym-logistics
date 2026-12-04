@@ -1,0 +1,4 @@
+# GitHub's language bar. All SQL here is Microsoft SQL Server; Linguist guessed one file as PL/pgSQL.
+*.sql linguist-language=TSQL
+# The Flask page templates stay in the repository but out of the language stats, so the bar shows T-SQL and Python.
+milestones/ms3/templates/** linguist-detectable=false

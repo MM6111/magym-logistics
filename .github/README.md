@@ -1,14 +1,14 @@
-# Mishwar (formerly MAGYM Logistics)
+# Mishwar
 
 A multi-vendor delivery platform for local restaurants and pharmacies. One basket can hold items from several shops, and checkout splits it into a part for each one, with its own rider.
 
-A three-milestone team project for CSEN 501 (Databases I) at the German University in Cairo, September to December 2026. **Complete:** all three milestones were delivered. The project was built as MAGYM Logistics; in December 2026 the team renamed the web app Mishwar (مشوار, Egyptian Arabic for an errand or a trip) and gave it a new design. The repository and the database keep the old name.
+A three-milestone team project for CSEN 501 (Databases I) at the German University in Cairo, September to December 2026. **Complete:** all three milestones were delivered. Its name, Mishwar (مشوار), is Egyptian Arabic for an errand or a trip.
 
-**[Case study](https://mm6111.github.io/projects/magym-logistics/) · [Try the live app](https://mm6111.github.io/projects/magym-logistics/live/) · [EERD (PDF)](https://github.com/MM6111/magym-logistics/blob/main/milestones/ms1/eerd.pdf)**
+**[Case study](https://mm6111.github.io/projects/mishwar/) · [Try the live app](https://mm6111.github.io/projects/mishwar/live/) · [EERD (PDF)](https://github.com/MM6111/magym-logistics/blob/main/milestones/ms1/eerd.pdf)**
 
 SQL Server · T-SQL · Python · Flask
 
-[![The Mishwar home page: Many shops. One basket. At your door.](https://mm6111.github.io/assets/img/magym-app-720.webp)](https://mm6111.github.io/projects/magym-logistics/live/)
+[![The Mishwar home page: Many shops. One basket. At your door.](https://mm6111.github.io/assets/img/magym-app-720.webp)](https://mm6111.github.io/projects/mishwar/live/)
 
 | Milestone | Deliverable | Files |
 | --- | --- | --- |
@@ -48,7 +48,7 @@ I built the database's setup and its zone and moderation side:
 
 The third milestone puts a Flask interface on the database. Admins see platform health, manage zones, riders and businesses, and read revenue reports. Partners manage their business and products. Riders follow their deliveries. Customers browse shops, check out a split basket and follow their orders. The interface works in English and Egyptian Arabic, with right-to-left layout for Arabic, and in day and night themes with two colour palettes.
 
-In December 2026 the team renamed the app Mishwar, gave it a new cream, pistachio and burgundy design with a shopping-basket logo, and added:
+In December 2026 the team gave the app its cream, pistachio and burgundy design with a shopping-basket logo, and added:
 
 - Search that opens any page or action from the keyboard (K, Ctrl+K or /), on every role's pages.
 - A short tour on a first visit, and installing the site as an app with an offline page.
@@ -71,7 +71,7 @@ I built the admin's zone and insight pages:
 
 ## The live app
 
-The [live app](https://mm6111.github.io/projects/magym-logistics/live/) runs the team's code on its own SQL Server database, built from the project's SQL files. It follows the team repository, and the database starts again from the seed data with each update. Seed accounts and their passwords are in [`seed_data.sql`](https://github.com/MM6111/magym-logistics/blob/main/milestones/ms2/official/seed_data.sql).
+The [live app](https://mm6111.github.io/projects/mishwar/live/) runs the team's code on its own SQL Server database, built from the project's SQL files. It follows the team repository, and the database starts again from the seed data with each update. Seed accounts and their passwords are in [`seed_data.sql`](https://github.com/MM6111/magym-logistics/blob/main/milestones/ms2/official/seed_data.sql).
 
 ## About this fork
 

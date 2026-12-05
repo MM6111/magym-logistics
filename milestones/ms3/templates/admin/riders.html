@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% from '_icons.html' import icon %}
-{% from '_ui.html' import admin_header, period_picker, initials_dot %}
+{% from '_ui.html' import admin_header, period_picker, initials_dot, csv_button with context %}
 
-{% block title %}{{ _('Riders | MAGYM Logistics') }}{% endblock %}
+{% block title %}{{ _('Riders | Mishwar') }}{% endblock %}
 {% block head %}<link href="{{ url_for('static', filename='roles.css') }}" rel="stylesheet">{% endblock %}
 
 {% block content %}
@@ -14,8 +14,13 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <section class="panel panel-pad" data-reveal>
-            <h2 class="section-title">{{ _('Top riders') }}</h2>
-            <p class="text-sm text-base-content/60 mt-1">{{ _('Most completed deliveries from') }} {{ (from_date | dt('%d %b %Y')) }} {{ _('to') }} {{ (to_date | dt('%d %b %Y')) }}.</p>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <h2 class="section-title">{{ _('Top riders') }}</h2>
+                    <p class="text-sm text-base-content/60 mt-1">{{ _('Most completed deliveries from') }} {{ (from_date | dt('%d %b %Y')) }} {{ _('to') }} {{ (to_date | dt('%d %b %Y')) }}.</p>
+                </div>
+                {% if top_riders %}{{ csv_button('top') }}{% endif %}
+            </div>
 
             {% if top_riders %}
             <ol class="mt-6 space-y-3" data-stagger="60">
@@ -36,6 +41,11 @@
                 <div class="empty-art">{{ icon('bike', 'w-8 h-8', 1.6) }}</div>
                 <p class="font-display text-xl font-bold">{{ _('No deliveries in this period') }}</p>
                 <p class="text-sm text-base-content/55 mt-1">{{ _('Pick a longer period.') }}</p>
+                {# The last preset is "All time" when there are orders (period_presets in routes.py) #}
+                {% set all_time = presets[-1] if presets | length > 4 else none %}
+                {% if all_time and (all_time[1], all_time[2]) != (from_date, to_date) %}
+                <a href="{{ url_for('admin.riders', **{'from': all_time[1].isoformat(), 'to': all_time[2].isoformat()}) }}" class="btn btn-primary btn-sm mt-5">{{ icon('calendar', 'w-4 h-4') }} {{ _('Show all time') }}</a>
+                {% endif %}
             </div>
             {% endif %}
         </section>
@@ -122,10 +132,13 @@
                 <p class="text-sm text-base-content/60 mt-1">{{ _('Completed deliveries and average rating over all time.') }}</p>
             </div>
             {% if all_riders %}
+            <div class="flex flex-wrap items-center gap-2">
+            {{ csv_button('all') }}
             <label class="relative">
                 <span class="absolute start-3 top-1/2 -translate-y-1/2 text-base-content/45 pointer-events-none">{{ icon('search', 'w-4 h-4') }}</span>
                 <input type="search" class="input input-bordered input-sm h-10 ps-9 w-full sm:w-56 rounded-xl" placeholder="{{ _('Filter by name or zone') }}" data-filter-input="#rider-rows" aria-label="{{ _('Filter riders') }}">
             </label>
+            </div>
             {% endif %}
         </div>
 

@@ -23,6 +23,7 @@ import db
 import error_codes
 from auth import login_required, role_required
 from i18n import fmt_dt, label, money
+from csv_report import csv_response, wants_csv
 
 from . import customer_bp
 from flask_babel import gettext as _, lazy_gettext as _l, ngettext
@@ -514,6 +515,18 @@ def orders():
             "SELECT * FROM dbo.My_Order_History(?) ORDER BY order_date DESC, order_id DESC",
             [customer_id]
         )
+        if wants_csv():
+            return csv_response('my-orders', [
+                (_('Order ID'), 'order_id'),
+                (_('Order date'), 'order_date'),
+                (_('Zone'), lambda o: label(o['zone_name'])),
+                (_('Status'), lambda o: label(o['status'])),
+                (_('Shops'), 'number_of_suborders'),
+                (_('Discount (EGP)'), 'discount_amount'),
+                (_('Total (EGP)'), 'total_amount'),
+                (_('Payment method'), lambda o: label(o['payment_method'])),
+                (_('Refunded (EGP)'), 'refunded_amount'),
+            ], history)
         zone_perf = _zone_performance()
         for order in history:
             summary = _summarise_order(order, _load_parts(order, zone_perf, now))
@@ -562,20 +575,79 @@ def order_detail(order_id):
     )
 
 
+@customer_bp.route('/orders/<int:order_id>/receipt')
+@login_required
+@role_required('customer')
+def order_receipt(order_id):
+    """A printable receipt for one of the customer's orders. It only reads: My_Order_History
+    and h_OrderSubOrders, plus the order's own Milestone 2 rows (the items at the prices that
+    Checkout_Cart stored, the delivery address, the voucher and the payment)."""
+    customer_id = _cid()
+    try:
+        order = _my_order(customer_id, order_id)
+        if not order:
+            flash(_("We could not find that order in your account."), "error")
+            return redirect(url_for('customer.orders'))
+        # a receipt is for a finished order only
+        if order['status'] != 'Delivered':
+            flash(_("The receipt is ready once the order is delivered."), "info")
+            return redirect(url_for('customer.order_detail', order_id=order_id))
+
+        parts = sorted(db.call_tvf('h_OrderSubOrders', [order_id]), key=lambda r: r['suborder_id'])
+        items = db.query_all(
+            """SELECT p.business_id, p.name AS product_name, ci.quantity, ci.notes,
+                      ci.unit_price, ci.quantity * ci.unit_price AS line_total
+               FROM dbo.Orders o
+               JOIN dbo.CartItem ci ON ci.cart_id = o.cart_id
+               JOIN dbo.Product p ON p.product_id = ci.product_id
+               WHERE o.order_id = ?
+               ORDER BY p.name""",
+            [order_id]
+        )
+        extra = db.query_one(
+            """SELECT a.description AS address, v.promo_code, pay.transaction_date,
+                      RIGHT(cd.card_no, 4) AS card_last4
+               FROM dbo.Orders o
+               JOIN dbo.Cart c ON c.cart_id = o.cart_id
+               JOIN dbo.Address a ON a.address_id = c.address_id
+               LEFT JOIN dbo.Voucher v ON v.voucher_id = o.voucher_id
+               LEFT JOIN dbo.Payment pay ON pay.order_id = o.order_id
+               LEFT JOIN dbo.Card cd ON cd.card_id = pay.card_id
+               WHERE o.order_id = ?""",
+            [order_id]
+        ) or {}
+    except Exception as e:
+        print(f"Error loading the receipt of order {order_id}: {e}")
+        flash(_("We could not open this receipt right now. Please try again."), "error")
+        return redirect(url_for('customer.order_detail', order_id=order_id))
+
+    by_business = {}
+    for it in items:
+        by_business.setdefault(it['business_id'], []).append(it)
+    shops = [{'part': p, 'items': by_business.get(p['business_id'], [])} for p in parts]
+
+    return render_template(
+        'customer/receipt.html',
+        o=order,
+        shops=shops,
+        extra=extra,
+        item_count=sum(int(it['quantity'] or 0) for it in items),
+        items_total=sum((_money(p['total_price']) for p in parts), Decimal('0.00')),
+        delivery_total=sum((_money(p['delivery_fee']) for p in parts), Decimal('0.00')),
+    )
+
+
 # ==================================================
 # 3.6.d  CANCEL AND REORDER
 # ==================================================
 
-@customer_bp.route('/orders/<int:order_id>/cancel', methods=['POST'])
-@login_required
-@role_required('customer')
-def cancel_order(order_id):
-    customer_id = _cid()
-
+def cancel_my_order(customer_id, order_id):
+    """Cancel_Order for one of the customer's own orders. Returns (ok, message);
+    the order page and the help assistant (assistant_routes.py) both use it.
+    ok is None when the order isn't the customer's."""
     order = _my_order(customer_id, order_id)
     if not order:
-        flash(_("We could not find that order in your account."), "error")
-        return redirect(url_for('customer.orders'))
+        return None, _("We could not find that order in your account.")
 
     refunded_before = _money(order.get('refunded_amount'))
 
@@ -589,23 +661,29 @@ def cancel_order(order_id):
         after = _my_order(customer_id, order_id) or order
         refunded_now = _money(after.get('refunded_amount')) - refunded_before
         if after.get('payment_method') == 'Cash':
-            flash(_("Order #%(order_id)s was cancelled. You chose cash on delivery, so you will not pay the %(refunded_now)s.", order_id=order_id, refunded_now=_egp_filter(refunded_now)), "success")
-        elif refunded_now > 0:
-            flash(_("Order #%(order_id)s was cancelled and %(refunded_now)s was refunded to your wallet.", order_id=order_id, refunded_now=_egp_filter(refunded_now)), "success")
-        else:
-            flash(_("Order #%(order_id)s was cancelled.", order_id=order_id), "success")
-    elif rc == -4:
+            return True, _("Order #%(order_id)s was cancelled. You chose cash on delivery, so you will not pay the %(refunded_now)s.", order_id=order_id, refunded_now=_egp_filter(refunded_now))
+        if refunded_now > 0:
+            return True, _("Order #%(order_id)s was cancelled and %(refunded_now)s was refunded to your wallet.", order_id=order_id, refunded_now=_egp_filter(refunded_now))
+        return True, _("Order #%(order_id)s was cancelled.", order_id=order_id)
+    if rc == -4:
         if order.get('status') == 'Cancelled':
-            flash(_("Order #%(order_id)s is already cancelled.", order_id=order_id), "error")
-        else:
-            flash(_("Order #%(order_id)s cannot be cancelled because a part of it was already picked up or delivered. You can still leave feedback once it arrives.", order_id=order_id), "error")
-    elif rc is None:
-        flash(_("The order could not be cancelled right now. Please try again."), "error")
-    else:
-        flash(error_codes.get_message(rc, {
-            -1: _("We could not find that order. Refresh the page and try again."),
-        }), "error")
+            return False, _("Order #%(order_id)s is already cancelled.", order_id=order_id)
+        return False, _("Order #%(order_id)s cannot be cancelled because a part of it was already picked up or delivered. You can still leave feedback once it arrives.", order_id=order_id)
+    if rc is None:
+        return False, _("The order could not be cancelled right now. Please try again.")
+    return False, error_codes.get_message(rc, {
+        -1: _("We could not find that order. Refresh the page and try again."),
+    })
 
+
+@customer_bp.route('/orders/<int:order_id>/cancel', methods=['POST'])
+@login_required
+@role_required('customer')
+def cancel_order(order_id):
+    ok, message = cancel_my_order(_cid(), order_id)
+    flash(message, "success" if ok else "error")
+    if ok is None:
+        return redirect(url_for('customer.orders'))
     return redirect(url_for('customer.order_detail', order_id=order_id))
 
 
@@ -667,34 +745,26 @@ def _my_part(customer_id, order_id, suborder_id):
     return None
 
 
-@customer_bp.route('/orders/<int:order_id>/parts/<int:suborder_id>/feedback', methods=['POST'])
-@login_required
-@role_required('customer')
-def submit_feedback(order_id, suborder_id):
-    customer_id = _cid()
-    back = redirect(url_for('customer.order_detail', order_id=order_id) + f"#part-{suborder_id}")
-
+def review_my_part(customer_id, order_id, suborder_id, headline, description, rating):
+    """Submit_Feedback for one part of the customer's own order. Returns (ok, message);
+    the order page and the help assistant (assistant_routes.py) both use it.
+    ok is None when the part isn't the customer's."""
     part = _my_part(customer_id, order_id, suborder_id)
     if not part:
-        flash(_("We could not find that part of your order."), "error")
-        return redirect(url_for('customer.orders'))
+        return None, _("We could not find that part of your order.")
 
-    headline = request.form.get('headline', '').strip()
-    description = request.form.get('description', '').strip() or None
-    rating = _int(request.form.get('rating'))
+    headline = (headline or '').strip()
+    description = (description or '').strip() or None
+    rating = _int(rating)
 
     if not headline:
-        flash(_("Write a short headline for your review."), "error")
-        return back
+        return False, _("Write a short headline for your review.")
     if len(headline) > 100:
-        flash(_("The headline can have at most 100 characters. Shorten it and try again."), "error")
-        return back
+        return False, _("The headline can have at most 100 characters. Shorten it and try again.")
     if description and len(description) > 500:
-        flash(_("The review can have at most 500 characters. Shorten it and try again."), "error")
-        return back
+        return False, _("The review can have at most 500 characters. Shorten it and try again.")
     if rating is None or not 1 <= rating <= 5:
-        flash(_("Pick a rating from 1 to 5 stars."), "error")
-        return back
+        return False, _("Pick a rating from 1 to 5 stars.")
 
     try:
         rc = db.call_proc('Submit_Feedback', [suborder_id, headline, description, rating])
@@ -703,15 +773,26 @@ def submit_feedback(order_id, suborder_id):
         rc = None
 
     if rc == 0:
-        flash(_("Thank you! Your %(rating)s-star review of %(business_name)s was posted.", rating=rating, business_name=part['business_name']), "success")
-    else:
-        flash(error_codes.get_message(rc, {
-            -1: _("Your review is missing a headline or a rating. Fill them in and try again."),
-            -2: _("You already reviewed the %(business_name)s part of this order.", business_name=part['business_name']),
-            -4: _("You can review %(business_name)s once this part of the order is delivered.", business_name=part['business_name']),
-        }) if rc is not None else "Your review could not be saved right now. Please try again.", "error")
+        return True, _("Thank you! Your %(rating)s-star review of %(business_name)s was posted.", rating=rating, business_name=part['business_name'])
+    return False, (error_codes.get_message(rc, {
+        -1: _("Your review is missing a headline or a rating. Fill them in and try again."),
+        -2: _("You already reviewed the %(business_name)s part of this order.", business_name=part['business_name']),
+        -4: _("You can review %(business_name)s once this part of the order is delivered.", business_name=part['business_name']),
+    }) if rc is not None else "Your review could not be saved right now. Please try again.")
 
-    return back
+
+@customer_bp.route('/orders/<int:order_id>/parts/<int:suborder_id>/feedback', methods=['POST'])
+@login_required
+@role_required('customer')
+def submit_feedback(order_id, suborder_id):
+    ok, message = review_my_part(
+        _cid(), order_id, suborder_id,
+        request.form.get('headline'), request.form.get('description'), request.form.get('rating'),
+    )
+    flash(message, "success" if ok else "error")
+    if ok is None:
+        return redirect(url_for('customer.orders'))
+    return redirect(url_for('customer.order_detail', order_id=order_id) + f"#part-{suborder_id}")
 
 
 @customer_bp.route('/orders/<int:order_id>/parts/<int:suborder_id>/rate-rider', methods=['POST'])

@@ -9,6 +9,8 @@ from auth import login_required, role_required
 import db
 import error_codes
 from flask_babel import gettext as _, ngettext
+from csv_report import csv_response, wants_csv
+from i18n import label
 
 
 # --------------------------------------------------
@@ -976,6 +978,17 @@ def zone_comparison():
             "error"
         )
 
+    if wants_csv():
+        return csv_response(f'zone-comparison-{from_date}-to-{to_date}', [
+            (_('Zone'), lambda r: label(r['zone_name'])),
+            (_('Businesses'), 'businesses'),
+            (_('Orders'), 'orders'),
+            (_('Average order (EGP)'), 'avg_order'),
+            (_('Platform earned (EGP)'), 'commission'),
+            (_('Deliveries'), 'deliveries'),
+            (_('Average delivery time (min)'), 'avg_time'),
+        ], rows)
+
     strongest = None
     weakest = None
 
@@ -1008,14 +1021,17 @@ def zone_comparison():
 @login_required
 @role_required('admin')
 def daily_revenue():
-    report_date = date.today()
+    # Without a day in the address, open on the latest day with sales, so the
+    # report never starts empty just because nobody ordered today.
+    last_day = db.last_order_day()
+    report_date = last_day or date.today()
     date_input = request.args.get('date', '').strip()
 
     if date_input:
         try:
             report_date = datetime.strptime(date_input, '%Y-%m-%d').date()
         except ValueError:
-            flash(_("Please pick a valid date. Showing today instead."), "error")
+            flash(_("Please pick a valid date. Showing the last day with orders instead."), "error")
 
     rows = []
 
@@ -1028,6 +1044,16 @@ def daily_revenue():
             _("Could not load the revenue report. Please check the database connection."),
             "error"
         )
+
+    if wants_csv():
+        return csv_response(f'daily-revenue-{report_date}', [
+            (_('Zone'), lambda r: label(r['zone_name'])),
+            (_('Business type'), lambda r: label(r['business_type'])),
+            (_('Order parts'), 'number_of_suborders'),
+            (_('Gross sales (EGP)'), 'gross_sales'),
+            (_('Delivery fees (EGP)'), 'delivery_fees'),
+            (_('Platform earned (EGP)'), 'platform_commission'),
+        ], rows)
 
     totals = {
         'suborders': sum(r['number_of_suborders'] or 0 for r in rows),
@@ -1064,7 +1090,8 @@ def daily_revenue():
         report_date=report_date,
         previous_day=report_date - timedelta(days=1),
         next_day=report_date + timedelta(days=1),
-        today=date.today()
+        today=date.today(),
+        last_day=last_day
     )
 
 
@@ -1088,6 +1115,22 @@ def riders():
             _("Could not load rider performance. Please check the database connection."),
             "error"
         )
+
+    if wants_csv('top'):
+        return csv_response(f'top-riders-{from_date}-to-{to_date}', [
+            (_('Rank'), 'rider_rank'),
+            (_('Rider ID'), 'rider_id'),
+            (_('Rider'), 'rider_name'),
+            (_('Completed deliveries'), 'completed_delivery_count'),
+        ], top_riders)
+    if wants_csv('all'):
+        return csv_response('rider-performance', [
+            (_('Rider ID'), 'rider_id'),
+            (_('Rider'), 'rider_name'),
+            (_('Zone'), lambda r: label(r['zone_name'])),
+            (_('Completed deliveries'), 'completed_deliveries'),
+            (_('Average rating'), 'avg_rating'),
+        ], all_riders)
 
     behind = [
         r for r in all_riders
@@ -1149,8 +1192,25 @@ def market():
             "error"
         )
 
+    if wants_csv('products'):
+        return csv_response('top-selling-products', [
+            (_('Product ID'), 'product_id'),
+            (_('Product'), 'product_name'),
+            (_('Business'), 'business_name'),
+            (_('Business type'), lambda r: label(r['business_type'])),
+            (_('Units sold'), 'units_sold'),
+            (_('Revenue (EGP)'), 'total_revenue'),
+        ], products)
+
     rated = [b for b in ratings if b['ratings_count']]
     rated.sort(key=lambda b: (-b['avg_rating'], -b['ratings_count']))
+    if wants_csv('ratings'):
+        return csv_response('business-ratings', [
+            (_('Business ID'), 'business_id'),
+            (_('Business'), 'business_name'),
+            (_('Average rating'), 'avg_rating'),
+            (_('Reviews'), 'ratings_count'),
+        ], rated)
 
     loved = [b for b in rated if b['avg_rating'] >= 4][:5]
     avoided = [b for b in reversed(rated) if b['avg_rating'] < 3][:5]

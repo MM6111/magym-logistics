@@ -26,6 +26,7 @@ from auth import login_required, role_required
 from . import partner_bp
 from flask_babel import gettext as _
 from i18n import join_and
+from csv_report import csv_response, wants_csv
 
 
 BUSINESS_TYPES = ('Restaurant', 'Pharmacy')
@@ -128,7 +129,64 @@ def home():
         'available': sum(1 for p in products if p['is_available']),
         'on_offer': sum(1 for p in products if p['discount_amount'] and p['discount_amount'] > 0),
     }
-    return render_template('partner/home.html', business=business, stats=stats, feedback=feedback)
+    attention, best = [], None
+    if business and products:
+        try:
+            attention, best = _products_needing_attention(business['business_id'], products)
+        except Exception as e:
+            print(f"Error comparing recent product sales: {e}")
+    return render_template('partner/home.html', business=business, stats=stats, feedback=feedback,
+                           attention=attention, best=best, attention_days=ATTENTION_DAYS)
+
+
+# Needs your attention (home): recent sales against the period before, both this long
+ATTENTION_DAYS = 30
+ATTENTION_LIMIT = 4
+
+
+def _products_needing_attention(business_id, products):
+    """The products to look at first, from what customers bought lately: BusinessSalesReport
+    (3.4.d) for the last ATTENTION_DAYS days and for the same length before that.
+
+    In this order: hidden products customers were buying, products that stopped selling,
+    products whose sales fell by half or more, and visible products nobody bought in
+    either period. Also returns the best seller of the last period (or None)."""
+    today = date.today()
+    recent_from = today - timedelta(days=ATTENTION_DAYS - 1)
+    before_to = recent_from - timedelta(days=1)
+    before_from = before_to - timedelta(days=ATTENTION_DAYS - 1)
+
+    def units(from_date, to_date):
+        rows = db.call_tvf('BusinessSalesReport', [business_id, from_date, to_date])
+        return {r['product_id']: int(r['units_sold'] or 0) for r in rows}
+
+    recent, before = units(recent_from, today), units(before_from, before_to)
+
+    items = []
+    for p in products:
+        now, then = recent.get(p['product_id'], 0), before.get(p['product_id'], 0)
+        item = dict(p, units_now=now, units_before=then, drop_pct=None)
+        if not p['is_available']:
+            if not (now or then):
+                continue                                 # hidden, and nobody was buying it
+            item['reason'], item['rank'] = 'hidden', 0
+        elif now == 0 and then > 0:
+            item['reason'], item['rank'] = 'stopped', 1
+        elif then >= 2 and now * 2 <= then:
+            item['reason'], item['rank'] = 'falling', 2
+            item['drop_pct'] = round((then - now) * 100 / then)
+        elif now == 0 and then == 0:
+            item['reason'], item['rank'] = 'no_sales', 3
+        else:
+            continue
+        items.append(item)
+    items.sort(key=lambda i: (i['rank'], -i['units_before'], i['product_name']))
+
+    best = None
+    if recent:
+        best_id = max(recent, key=lambda k: recent[k])
+        best = next((dict(p, units_now=recent[best_id]) for p in products if p['product_id'] == best_id), None)
+    return items[:ATTENTION_LIMIT], best
 
 
 # ==================================================
@@ -406,6 +464,13 @@ def performance():
 
     sales = db.call_tvf('BusinessSalesReport', [business['business_id'], from_date, to_date])
     sales.sort(key=lambda r: (-(r['revenue_per_product'] or 0), r['product_id']))
+    if wants_csv():
+        return csv_response(f'sales-{from_date}-to-{to_date}', [
+            (_('Product ID'), 'product_id'),
+            (_('Product'), 'product_name'),
+            (_('Units sold'), 'units_sold'),
+            (_('Revenue (EGP)'), 'revenue_per_product'),
+        ], sales)
     total_revenue = sum((r['revenue_per_product'] or 0) for r in sales)
     total_units = sum((r['units_sold'] or 0) for r in sales)
     top_revenue = max((r['revenue_per_product'] or 0 for r in sales), default=0)

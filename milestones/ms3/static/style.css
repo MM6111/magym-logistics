@@ -138,6 +138,11 @@ body.app-body { min-height: 100vh; display: flex; flex-direction: column; backgr
     border-bottom: 1px solid oklch(var(--b3) / 0.8);
     view-transition-name: topbar;
 }
+/* On phones the top-bar menus (account, theme, sign in) span the screen just under
+   the bar: hung from their own button, the account menu ran off the left edge. */
+@media (max-width: 639px) {
+    .topbar details[data-menu] > [role="menu"] { position: fixed; top: 4.9rem; inset-inline: .75rem; width: auto; max-width: none; margin-top: 0; }
+}
 .brand { display: inline-flex; align-items: center; gap: .7rem; text-decoration: none; }
 /* Logo: the "One basket" bag signed with an M, then "Magym" in Fraunces (base.html).
    Its colours per theme; palette-cream.css sets them for the cream palette. */
@@ -153,6 +158,10 @@ html[data-theme="magym-night"] { --logo-bag: #FFC233; --logo-m: #0A1626; --logo-
 .brand-sub { display: block; font-size: .58rem; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--logo-sub); margin-top: .3rem; }
 /* Arabic letters join up, so no spacing between them */
 [lang|="ar"] .brand-sub { font-size: .68rem; letter-spacing: 0; text-transform: none; }
+/* Fraunces has no Arabic letters: مشوار is set in Alexandria, the Arabic heading font. Arabic
+   letters join, so they get no letter spacing. */
+[lang|="ar"] .brand-word { font-family: "Alexandria", "Cairo", sans-serif; font-weight: 700; letter-spacing: 0; }
+[lang|="ar"] .ccard-brand { letter-spacing: 0; }
 
 .user-chip { display: inline-flex; align-items: center; gap: .6rem; padding: .3rem .85rem .3rem .3rem; border-radius: 999px; background: oklch(var(--b2)); border: 1px solid oklch(var(--b3)); }
 .avatar-dot { width: 2rem; height: 2rem; border-radius: 999px; display: grid; place-items: center; font-weight: 800; font-size: .8rem; color: #0B2545; background: linear-gradient(135deg, #FFD166, #FFB703); }
@@ -392,6 +401,31 @@ html[data-theme="magym-night"] .jstep.current .jnode { color: oklch(var(--p)); }
 .ticket-body { flex: 1; padding: 1.1rem 1.25rem; min-width: 0; }
 .ticket-hero { background: linear-gradient(135deg, #FFB703, #FF9F1C); border: 0; color: #0B2545; }
 .ticket-hero .ticket-stub { border-inline-end-color: rgba(11,37,69,.25); }
+/* In Arabic the stub is on the right, so the notches move with it */
+[dir="rtl"] .ticket {
+    -webkit-mask: radial-gradient(var(--notch) at calc(100% - var(--cut, 34%)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(var(--notch) at calc(100% - var(--cut, 34%)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(var(--notch) at calc(100% - var(--cut, 34%)) 0, #0000 98%, #000) top / 100% 51% no-repeat, radial-gradient(var(--notch) at calc(100% - var(--cut, 34%)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat; }
+
+/* Vouchers on the customer home page: the value on the stub, the code in a dashed box */
+.voucher-off { font-family: var(--font-display); font-size: 1.55rem; font-weight: 800; letter-spacing: -.03em; line-height: 1.05; overflow-wrap: anywhere; }
+.voucher-code { display: inline-block; margin-top: .35rem; padding: .3rem .65rem; border-radius: .6rem; border: 1.5px dashed currentColor;
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 1.02rem; font-weight: 800; letter-spacing: .12em; }
+.voucher-card:not(.ticket-hero) .voucher-code { border-color: oklch(var(--bc) / .3); background: oklch(var(--b2)); }
+.voucher-soon { color: oklch(var(--er)); }
+.ticket-hero .voucher-soon { color: inherit; opacity: 1; }
+
+/* Shops near you (customer home): the photo leans in and the arrow moves on hover */
+.near-card { transition: transform .35s cubic-bezier(.2,.8,.2,1), box-shadow .35s; }
+.near-card:hover { transform: translateY(-3px); box-shadow: 0 26px 40px -28px hsl(var(--shadow-color) / .7); }
+.near-card:hover .cover-photo { transform: scale(1.06); }
+.near-card .near-badge > * { background: rgba(255, 255, 255, .92); border-color: transparent; color: #1E3A12; }
+.near-card .near-badge > .chip-error, .near-card .near-badge > .chip-warning { color: #7A1A2A; }
+.near-card .near-go { width: 2.25rem; height: 2.25rem; border-radius: .8rem; display: grid; place-items: center; background: oklch(var(--b2)); border: 1px solid oklch(var(--b3)); transition: transform .3s, background-color .3s; }
+.near-card:hover .near-go { background: oklch(var(--p)); color: oklch(var(--pc)); transform: translateX(calc(3px * var(--flip))); }
+
+/* Needs your attention (partner home): each product row lifts and outlines on hover */
+.attention-row { border: 1px solid transparent; transition: border-color .25s, transform .25s cubic-bezier(.2,.8,.2,1); }
+.attention-row:hover { border-color: oklch(var(--p) / .6); transform: translateY(-2px); }
 
 /* ---------- Credit cards ----------------------------------------------- */
 .ccard { --hue: 220; position: relative; aspect-ratio: 1.586; border-radius: 1.3rem; padding: 1.35rem 1.5rem; color: #fff; overflow: hidden; isolation: isolate; transform-style: preserve-3d; transition: transform .25s ease-out, box-shadow .3s;
@@ -487,7 +521,18 @@ html[data-theme="magym-night"] .jstep.current .jnode { color: oklch(var(--p)); }
 
 /* ---------- Empty states ----------------------------------------------- */
 .empty { text-align: center; padding: clamp(2rem, 1.5rem + 3vw, 3.5rem) 1.5rem; }
-.empty-art { width: 5.5rem; height: 5.5rem; margin: 0 auto 1rem; border-radius: 1.75rem; display: grid; place-items: center; background: oklch(var(--b2)); border: 1px dashed oklch(var(--b3)); color: oklch(var(--bc) / .55); animation: float 4s ease-in-out infinite; }
+/* The art: the icon on a tile, inside two dashed delivery rings, with a pin in the
+   action colour circling the outer ring (it stops when motion is reduced) */
+.empty-art { position: relative; isolation: isolate; width: 5.5rem; height: 5.5rem; margin: 1.6rem auto 2.1rem; border-radius: 1.75rem; display: grid; place-items: center;
+    background: oklch(var(--b2)); border: 1px solid oklch(var(--b3)); color: oklch(var(--bc) / .6); box-shadow: 0 18px 30px -20px hsl(var(--shadow-color) / .5); }
+.empty-art::before { content: ""; position: absolute; inset: -1.5rem; z-index: -1; border-radius: 999px;
+    border: 1.5px dashed oklch(var(--bc) / .16);
+    background: radial-gradient(closest-side, oklch(var(--p) / .16), transparent 70%),
+                radial-gradient(closest-side, transparent calc(100% - 1.4rem), oklch(var(--bc) / .1) calc(100% - 1.4rem) calc(100% - 1.3rem), transparent calc(100% - 1.3rem)); }
+.empty-art::after { content: ""; position: absolute; top: 50%; left: 50%; width: .7rem; height: .7rem; margin: -.35rem 0 0 -.35rem; border-radius: 999px;
+    background: oklch(var(--p)); box-shadow: 0 0 0 4px oklch(var(--p) / .22); animation: empty-orbit 9s linear infinite; }
+@keyframes empty-orbit { from { transform: rotate(0deg) translateY(-4.25rem); } to { transform: rotate(360deg) translateY(-4.25rem); } }
+.empty.\!py-10 .empty-art { margin-top: .8rem; }
 
 /* ---------- Toasts ------------------------------------------------------ */
 .toast-stack { position: fixed; z-index: 65; top: 5.2rem; inset-inline-end: 1rem; display: flex; flex-direction: column; gap: .75rem; width: min(25rem, calc(100vw - 2rem)); pointer-events: none; }
@@ -499,6 +544,8 @@ html[data-theme="magym-night"] .jstep.current .jnode { color: oklch(var(--p)); }
 .toast-info .toast-icon { background: oklch(var(--in) / .12); color: oklch(var(--in)); }
 .toast-title { font-weight: 800; font-size: .88rem; }
 .toast-msg { font-size: .88rem; color: oklch(var(--bc) / .78); line-height: 1.45; }
+/* A link under the message (live order updates: "Track it") */
+.toast-link { display: inline-block; margin-top: .3rem; font-size: .82rem; font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; text-decoration-color: oklch(var(--p)); }
 .toast-close { margin-inline-start: auto; color: oklch(var(--bc) / .45); border-radius: .5rem; padding: .15rem; transition: color .2s, background-color .2s; }
 .toast-close:hover { color: oklch(var(--bc)); background: oklch(var(--b2)); }
 .toast-timer { position: absolute; inset-inline-start: 0; bottom: 0; height: 3px; width: 100%; transform-origin: left; }
@@ -585,6 +632,8 @@ html[data-theme="magym-night"] .map-card { background: #11243B; color: #E4ECF7; 
 
 /* ---------- Footer ------------------------------------------------------ */
 .site-footer { margin-top: auto; border-top: 1px solid oklch(var(--b3)); background: oklch(var(--b1) / .6); }
+/* The footer signs off with the logo's wordmark, smaller */
+.site-footer .brand-word { display: inline; font-size: 1.15rem; }
 /* The dashes slide with transform (handled by the graphics card, no repaint) and move by one
    full 60px pattern per loop, so the loop is seamless. Same speed as before (about 13px/s). */
 .footer-road { position: relative; height: 4px; overflow: hidden; opacity: .7; }
@@ -598,10 +647,13 @@ html[data-theme="magym-night"] .map-card { background: #11243B; color: #E4ECF7; 
 .js [data-reveal="fade"]:not(.is-in) { transform: none; }
 .js [data-reveal="scale"]:not(.is-in) { transform: scale(.96); }
 .js [data-reveal="left"]:not(.is-in) { transform: translateX(calc(-22px * var(--flip))); }
-[data-reveal] { transition: opacity .7s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); transition-delay: var(--d, 0ms); }
+/* The slow entrance and its stagger delay last only until the element is in (app.js then
+   adds .is-settled): after that its own transitions apply again, so a card's tilt or a
+   tile's hover lift answers at once, the 10th card as fast as the first. */
+[data-reveal]:not(.is-settled) { transition: opacity .7s cubic-bezier(.2,.8,.2,1), transform .8s cubic-bezier(.2,.8,.2,1); transition-delay: var(--d, 0ms); }
 [data-reveal].is-in { will-change: auto; }
 .js [data-stagger] > *:not(.is-in) { opacity: 0; transform: translateY(16px); }
-[data-stagger] > * { transition: opacity .6s cubic-bezier(.2,.8,.2,1), transform .7s cubic-bezier(.2,.8,.2,1); transition-delay: var(--d, 0ms); }
+[data-stagger] > *:not(.is-settled) { transition: opacity .6s cubic-bezier(.2,.8,.2,1), transform .7s cubic-bezier(.2,.8,.2,1); transition-delay: var(--d, 0ms); }
 .js tbody[data-stagger] > tr:not(.is-in) { transform: translateX(calc(-10px * var(--flip))); }
 /* Safety net: if app.js never runs, show everything after 3 s anyway. */
 .js [data-reveal]:not(.is-in), .js [data-stagger] > *:not(.is-in) { animation: reveal-fallback .6s ease-out 3s forwards; }
@@ -617,6 +669,10 @@ html[data-theme="magym-night"] .map-card { background: #11243B; color: #E4ECF7; 
 html.theme-switching .topbar, html.theme-switching .subnav-wrap { view-transition-name: none; }
 html.theme-switching::view-transition-old(root) { animation: none; z-index: 1; }
 html.theme-switching::view-transition-new(root) { animation: theme-reveal .7s cubic-bezier(.6,0,.2,1) both; z-index: 2; }
+/* Phones (Safari) leave the top bar's blur out of the theme switch's snapshots, so the
+   page showed through it mid-switch: the bar is solid while the circle runs, then eases back to glass. */
+html.theme-switching .topbar { background: oklch(var(--b1)); }
+html:not(.theme-switching) .topbar { transition: background-color .35s ease; }
 
 /* ---------- Confetti ---------------------------------------------------- */
 .confetti-canvas { position: fixed; inset: 0; z-index: 80; pointer-events: none; }
@@ -656,6 +712,20 @@ html.theme-switching::view-transition-new(root) { animation: theme-reveal .7s cu
     @view-transition { navigation: none; }
 }
 
+/* Checkout: the voucher line slides in and the total changes as soon as a voucher is picked */
+.co-voucher { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .35s cubic-bezier(.2,.8,.2,1), opacity .25s; }
+.co-voucher > div { overflow: hidden; min-height: 0; }
+.co-voucher.is-on { grid-template-rows: 1fr; opacity: 1; }
+.co-was { display: block; font-size: .85rem; opacity: 0; max-height: 0; overflow: hidden; transition: opacity .25s, max-height .3s; }
+.co-was.is-on { opacity: 1; max-height: 1.6rem; }
+.co-total { display: inline-block; }
+.co-bump { animation: co-bump .5s cubic-bezier(.2,.8,.2,1.3); }
+@keyframes co-bump { 0% { opacity: .2; transform: translateY(8px) scale(.94); } 60% { color: oklch(var(--su)); } }
+@media (prefers-reduced-motion: reduce) { .co-voucher, .co-was { transition: none; } }
+
+/* An inactive Receipt button (the order isn't delivered yet): the wrapper keeps its tooltip */
+.receipt-off { display: inline-flex; cursor: not-allowed; }
+
 /* ---------- Print ------------------------------------------------------- */
 @media print {
     .topbar, .subnav-wrap, .site-footer, .toast-stack, .route-loader, .map-paper { display: none !important; }
@@ -665,3 +735,7 @@ html.theme-switching::view-transition-new(root) { animation: theme-reveal .7s cu
 .star-pick input { transition: transform .25s cubic-bezier(.2,.8,.2,1.6); }
 .star-pick input:hover { transform: scale(1.25) rotate(-8deg); }
 .star-pick input:checked { animation: bump .35s cubic-bezier(.2,.8,.2,1.6); }
+
+/* Typed fields with suggestions (category): hide the browser's arrow, which looks like a dropdown.
+   Suggestions still appear while typing. Date pickers keep their icon. */
+input[list]::-webkit-calendar-picker-indicator{display:none!important}

@@ -22,7 +22,8 @@ from auth import login_required, role_required
 
 from . import rider_bp
 from flask_babel import gettext as _
-from i18n import elapsed as _elapsed_label, elapsed_short as _elapsed_short
+from i18n import elapsed as _elapsed_label, elapsed_short as _elapsed_short, label
+from csv_report import csv_response, wants_csv
 
 
 # ==================================================
@@ -69,6 +70,8 @@ def _active_deliveries():
         elapsed = _minutes_since(d['picked_up_at'] or d['assigned_at'])
         d['since_label'] = _elapsed_label(elapsed)
         d['since_short'] = _elapsed_short(elapsed)
+        # Past a day the ring stops counting and says "over a day" (timer macro, roles.js)
+        d['over_a_day'] = elapsed is not None and elapsed >= 24 * 60
     # What to do next: picked-up orders first (a customer is waiting), then the oldest assignment.
     deliveries.sort(key=lambda d: (d['status'] != 'Picked Up', d['assigned_at']))
     return deliveries
@@ -209,6 +212,17 @@ def performance():
     rating_rows = db.call_tvf('My_Rating_Summary', [rid()])
     history = db.call_tvf('My_Delivery_History', [rid(), from_date, to_date])
     history.sort(key=lambda h: h['assigned_at'], reverse=True)
+    if wants_csv():
+        return csv_response(f'deliveries-{from_date}-to-{to_date}', [
+            (_('Delivery ID'), 'delivery_id'),
+            (_('Order ID'), 'order_id'),
+            (_('Business'), 'business_name'),
+            (_('Status'), lambda h: label(h['status'])),
+            (_('Assigned at'), 'assigned_at'),
+            (_('Picked up at'), 'picked_up_at'),
+            (_('Delivered at'), 'delivered_at'),
+            (_('Delivery time (min)'), 'tracking_time'),
+        ], history)
 
     # How fast am I: my average minutes from pickup to door in the period,
     # next to the zone's average from ZoneDeliveryPerformance.

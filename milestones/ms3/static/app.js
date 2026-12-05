@@ -99,10 +99,19 @@
         seenParents.set(parent, n + 1);
     });
 
+    // Once an element has come in, drop its entrance transition and delay (.is-settled
+    // in style.css), so its own hover and tilt movements start at once
+    function settle(el) {
+        if (el.__settling) return;
+        el.__settling = true;
+        var wait = (parseInt(el.style.getPropertyValue('--d'), 10) || 0) + 850;
+        setTimeout(function () { el.classList.add('is-settled'); }, reduceMotion ? 0 : wait);
+    }
     function reveal(el) {
         el.classList.add('is-in');
+        if (el.hasAttribute('data-reveal')) settle(el);
         if (el.hasAttribute('data-stagger')) {
-            Array.prototype.forEach.call(el.children, function (c) { c.classList.add('is-in'); });
+            Array.prototype.forEach.call(el.children, function (c) { c.classList.add('is-in'); settle(c); });
         }
         $$('[data-count]', el).forEach(countUp);
         if (el.matches('[data-count]')) countUp(el);
@@ -261,7 +270,8 @@
     }
     // A toast without a page load: kind is 'success', 'error' or 'info'; the title
     // and icon come from the <template data-toast> blocks base.html wrote.
-    function showToast(kind, text) {
+    // opts (all optional): title (instead of "Done" / "Good to know"), link {url, label}, life (ms)
+    function showToast(kind, text, opts) {
         kind = kind === 'success' || kind === 'error' ? kind : 'info';
         var tpl = $('template[data-toast="' + kind + '"]');
         if (!tpl) return;
@@ -274,10 +284,28 @@
         }
         var t = tpl.content.firstElementChild.cloneNode(true);
         $('.toast-msg', t).textContent = text;
+        if (opts && opts.title) $('.toast-title', t).textContent = opts.title;
+        if (opts && opts.link) {
+            var a = doc.createElement('a');
+            a.className = 'toast-link';
+            a.href = opts.link.url;
+            a.textContent = opts.link.label;
+            $('.toast-msg', t).parentNode.appendChild(a);
+        }
+        if (opts && opts.life) t.setAttribute('data-life', opts.life);
         stack.appendChild(t);
         bindToast(t, 0);
     }
     window.MAGYM.toast = showToast;
+
+    // The greyed-out Receipt button says why in a tooltip on a computer; phones have no
+    // hover, so a tap shows the same words as a message (once, however often it is tapped).
+    doc.addEventListener('click', function (e) {
+        var off = e.target.closest && e.target.closest('.receipt-off');
+        if (!off || !off.title) return;
+        var shown = [].some.call(doc.querySelectorAll('.toast-stack .toast-msg'), function (m) { return m.textContent === off.title; });
+        if (!shown) showToast('info', off.title);
+    });
 
     /* ------------------------------------------------------------------
        7. Route loader: a scooter rides the top bar while the next page loads
@@ -685,7 +713,11 @@
     var hotSearch = $('[data-hotkey-search]');
     if (hotSearch) {
         doc.addEventListener('keydown', function (e) {
-            if (e.key !== '/' || e.ctrlKey || e.metaKey) return;
+            // the key that types /; on a layout where it types no Latin sign, the key
+            // where / is on an English keyboard (on an Arabic layout it types ظ)
+            var k = e.key || '';
+            var latin = k.length === 1 && k.charCodeAt(0) < 128;
+            if ((latin ? k !== '/' : e.code !== 'Slash') || e.ctrlKey || e.metaKey || e.altKey) return;
             var tag = (doc.activeElement && doc.activeElement.tagName) || '';
             if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
             e.preventDefault(); hotSearch.focus();
@@ -820,6 +852,21 @@
             });
         });
     });
+
+    /* ------------------------------------------------------------------
+       25. Install as an app (pwa.py, static/sw.js). The browser offers it
+           when it can; the command palette then shows "Install Mishwar".
+       ------------------------------------------------------------------ */
+    if ('serviceWorker' in navigator && window.isSecureContext) {
+        window.addEventListener('load', function () {
+            navigator.serviceWorker.register('/sw.js').catch(function () { /* the site works without it */ });
+        });
+    }
+    window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.MAGYM.installPrompt = e;
+    });
+    window.addEventListener('appinstalled', function () { window.MAGYM.installPrompt = null; });
 
     root.classList.add('is-ready');
 })();

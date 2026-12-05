@@ -93,6 +93,11 @@ def business_approvals():
         pending_businesses = db.query_all(
             "SELECT * FROM dbo.PendingBusinessApprovals"
         )
+        # A Zone Admin can only approve or reject in their own zone (the procedures
+        # return -3 otherwise), so they see just those
+        if not is_super_admin():
+            pending_businesses = [b for b in pending_businesses
+                                  if b['zone_name'] == session.get('admin_zone_name')]
     except Exception as e:
         print(f"Error loading pending businesses: {e}")
         flash(
@@ -184,17 +189,15 @@ def business_management():
 
 
 # --------------------------------------------------
-# SUSPEND BUSINESS - SUPER ADMIN ONLY
+# SUSPEND BUSINESS - A SUPER ADMIN, OR A ZONE ADMIN IN THEIR ZONE
 # --------------------------------------------------
 
 @admin_bp.route('/suspend-business/<int:business_id>', methods=['POST'])
 @login_required
 @role_required('admin')
 def suspend_business(business_id):
-
-    if not is_super_admin():
-        flash(_("Only Super Admins can suspend businesses."), "error")
-        return redirect(url_for('admin.business_management'))
+    # Any admin may ask: Suspend_Business itself returns -3 for a Zone Admin outside
+    # their zone. Only reinstating is for a Super Admin (Reinstate_Business).
 
     admin_id = session.get('user_id')
     reason = request.form.get('reason', '').strip()
@@ -314,7 +317,8 @@ def admin_management():
     return render_template(
         'admin_management.html',
         zones=zones,
-        zone_admins=zone_admins
+        zone_admins=zone_admins,
+        today=date.today().isoformat()
     )
 
 
@@ -368,6 +372,9 @@ def create_admin():
 
     try:
         dob = datetime.strptime(dob_input, '%Y-%m-%d').date() if dob_input else None
+        if dob and dob > date.today():
+            flash(_("The date of birth can't be in the future. Check it and try again."), "error")
+            return redirect(url_for('admin.admin_management'))
         zone_id = int(zone_input) if zone_input else None
 
         result = db.call_proc(
@@ -681,10 +688,18 @@ def customer_blacklist():
             "error"
         )
 
+    admin_names = {}
+    try:
+        admin_names = {a['admin_id']: a['admin_name'] for a in db.query_all(
+            "SELECT admin_id, admin_name FROM dbo.h_AdminList")}
+    except Exception as e:
+        print(f"Error loading admin names: {e}")
+
     return render_template(
         'customer_blacklist.html',
         customers=customers,
-        blacklisted_customers=blacklisted_customers
+        blacklisted_customers=blacklisted_customers,
+        admin_names=admin_names
     )
 
 

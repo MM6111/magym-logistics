@@ -65,6 +65,9 @@ def palette_data():
 
     if role in PAGES:
         for endpoint, name, icon, words in PAGES[role]:
+            # hidden for a Zone Admin, like everywhere else (3.2.a)
+            if endpoint == 'admin.admin_management' and session.get('admin_role') != 'Super Admin':
+                continue
             items.append(_item(pages, name(), icon, url=url_for(endpoint), words=words))
     else:
         items += [
@@ -79,8 +82,9 @@ def palette_data():
         ]
 
     if role == 'customer':
-        items.append(_item(actions, _('Ask the help assistant'), 'message-circle', action='assistant',
-                           words='help chat support bolt complaint problem vouchers track cancel rate'))
+        items.append(_item(actions, _('Ask Mishwar Bolt'), 'message-circle', action='assistant',
+                           words='help assistant chat support bot bolt complaint problem vouchers track cancel rate '
+                                 'مساعد مساعدة شات دعم شكوى مشكلة'))
     items += [
         _item(actions, _('Switch between day and night mode'), 'moon', action='theme', words='dark light theme'),
         _item(actions, _('Cream & pistachio colours'), 'sparkles', action='palette:cream', words='theme colors palette'),

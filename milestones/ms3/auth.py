@@ -1,4 +1,6 @@
 
+import re
+from datetime import date
 from functools import wraps
 from flask import Blueprint, render_template, request, redirect, url_for, session, flash
 import db
@@ -25,6 +27,49 @@ ROLE_LABELS = {
 
 # Read by base.html to put the last used role first in the Sign in menu.
 LAST_ROLE_COOKIE = 'magym_last_role'
+
+
+EMAIL_RE = re.compile(r'[^@\s]+@[^@\s]+\.[^@\s]+')
+
+
+def _account_problem(first_name, middle_name, last_name, username, password, email, phone, dob):
+    """The checks Milestone 2's h_ValidateAccount makes, made here first so the form can
+    say exactly what to fix (3.1.e). A message, or None when everything is fine."""
+    missing = [label for label, value in (
+        (_('first name'), first_name), (_('last name'), last_name), (_('username'), username),
+        (_('password'), password), (_('email'), email), (_('phone number'), phone),
+    ) if not value]
+    if missing:
+        return _('Please fill in your %(fields)s.', fields=join_and(missing))
+    too_long = [label for label, value, size in (
+        (_('First name'), first_name, 30), (_('Middle name'), middle_name or '', 30),
+        (_('Last name'), last_name, 30), (_('Username'), username, 30),
+        (_('Password'), password, 30), (_('Email'), email, 100),
+    ) if len(value) > size]
+    if too_long:
+        return _("%(too_long)s is too long. Shorten it and try again.", too_long=too_long[0])
+    if not EMAIL_RE.fullmatch(email):
+        return _("Enter a valid email address, like name@example.com.")
+    if len(phone) != 11 or not phone.isdigit():
+        return _("Enter your phone number as exactly 11 digits, like 01012345678.")
+    if dob:
+        try:
+            born = date.fromisoformat(dob)
+        except ValueError:
+            return _("Enter your date of birth as a real date.")
+        if born > date.today():
+            return _("Your date of birth can't be in the future. Check it and try again.")
+    return None
+
+
+def signed_in_home():
+    """The home page of whoever is signed in on this browser, or None. The landing,
+    sign-in and sign-up pages send a signed-in user there, so the top bar and the
+    page never disagree about who is signed in (log out first to switch accounts)."""
+    role = session.get('role')
+    if 'user_id' in session and role in ROLE_LABELS:
+        return url_for(f'{role}.home')
+    return None
 
 
 # Access control decorators
@@ -67,6 +112,10 @@ def role_required(*allowed_roles):
 
 @auth_bp.route('/login/<role>', methods=['GET', 'POST'])
 def login(role):
+    home = signed_in_home()
+    if home:
+        return redirect(home)
+
     role = role.lower()
 
     if role not in LOGIN_FUNCS:
@@ -180,6 +229,10 @@ def login(role):
 
 @auth_bp.route('/register/<role>', methods=['GET', 'POST'])
 def register(role):
+    home = signed_in_home()
+    if home:
+        return redirect(home)
+
     role = role.lower()
 
     if role not in ['customer', 'partner', 'rider']:
@@ -207,6 +260,12 @@ def register(role):
 
         phone = request.form.get('phone', '').strip()
         dob = request.form.get('dob', '').strip() or None
+
+        problem = _account_problem(first_name, middle_name, last_name, username, password, email, phone, dob)
+        if problem:
+            flash(problem, "error")
+            return render_template('register.html', role=role, role_label=role_label, zones=zones,
+                                   today=date.today().isoformat())
 
         rc = -1
 
@@ -258,7 +317,8 @@ def register(role):
                     'register.html',
                     role=role,
                     role_label=role_label,
-                    zones=zones
+                    zones=zones,
+                    today=date.today().isoformat()
                 )
 
             too_long = [label for label, value, size in (
@@ -272,7 +332,8 @@ def register(role):
                     'register.html',
                     role=role,
                     role_label=role_label,
-                    zones=zones
+                    zones=zones,
+                    today=date.today().isoformat()
                 )
 
             rc = db.call_proc("Rider_Register", [
@@ -306,7 +367,8 @@ def register(role):
         'register.html',
         role=role,
         role_label=role_label,
-        zones=zones
+        zones=zones,
+        today=date.today().isoformat()
     )
 
 
